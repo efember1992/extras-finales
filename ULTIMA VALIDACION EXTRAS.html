@@ -1,0 +1,1797 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EXTRAS FINAL — Gestión y Validación</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #1e293b;
+      --primary-hover: #0f172a;
+      --border: #cbd5e1;
+      --border-light: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --err-bg: #fee2e2;
+      --err-text: #991b1b;
+      --warn-bg: #fef9c3;
+      --warn-text: #854d0e;
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    header span {
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 12px 0;
+      overflow-x: auto;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    .tabs button {
+      flex: 1;
+      min-width: 130px;
+      border: 1px solid var(--border);
+      border-bottom: none;
+      padding: 10px 12px;
+      border-radius: var(--radius) var(--radius) 0 0;
+      background: #e2e8f0;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 12.5px;
+      transition: all 0.15s ease;
+    }
+
+    .tabs button:hover {
+      background: #f8fafc;
+      color: var(--text);
+    }
+
+    .tabs button.on {
+      background: var(--surface);
+      color: var(--primary);
+      border-color: var(--border);
+      box-shadow: 0 -2px 0 var(--primary) inset;
+    }
+
+    .container {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 0 12px 24px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0 var(--radius) var(--radius) var(--radius);
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .card-header h2 {
+      margin: 0;
+      font-size: 15px;
+      color: var(--primary);
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .toolbar > * {
+      flex: 1 1 140px;
+    }
+
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    input, select {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      width: 100%;
+      font-size: 13px;
+      background: #fff;
+      color: var(--text);
+      transition: border-color 0.15s;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+
+    .btn {
+      border: 1px solid rgba(0,0,0,0.12);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: filter 0.15s, transform 0.05s;
+      color: #0f172a;
+      background: #e2e8f0;
+    }
+
+    .btn:hover { filter: brightness(0.95); }
+    .btn:active { transform: translateY(1px); }
+
+    .btnSubir { background: #fde047; }
+    .btnPlantilla { background: #bfdbfe; }
+    .btnExportar { background: #fecaca; }
+    .btnGuardar { background: #bbf7d0; }
+    .btnBorrar { background: #fed7aa; }
+    .btnDelRow {
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 4px 8px;
+      font-size: 11px;
+      border-radius: 4px;
+    }
+
+    .inst {
+      background: #f8fafc;
+      border-left: 4px solid #3b82f6;
+      border-top: 1px solid var(--border-light);
+      border-right: 1px solid var(--border-light);
+      border-bottom: 1px solid var(--border-light);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: #334155;
+      margin-bottom: 12px;
+    }
+
+    .diag {
+      background: var(--warn-bg);
+      border: 1px solid #fde047;
+      color: var(--warn-text);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    .dropzone {
+      background: #f8fafc;
+      border: 2px dashed #94a3b8;
+      border-radius: var(--radius);
+      padding: 24px 16px;
+      text-align: center;
+    }
+
+    .scroll {
+      overflow: auto;
+      max-height: 68vh;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      background: var(--primary);
+      color: #fff;
+      padding: 8px 8px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+      border-bottom: 2px solid #0f172a;
+    }
+
+    td {
+      border-bottom: 1px solid var(--border-light);
+      padding: 5px 6px;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    tbody tr:hover td {
+      background-color: #f8fafc;
+    }
+
+    td input {
+      padding: 4px 6px;
+      font-size: 12px;
+      height: 28px;
+      margin: 0;
+      min-width: 85px;
+    }
+
+    td input[type="date"] { min-width: 120px; }
+    td input.horario { min-width: 135px; }
+    td input.nombre { min-width: 210px; }
+    td input.short { min-width: 65px; text-align: center; }
+
+    /* Columna fija izquierda en VALIDACION */
+    #tblValid th:first-child,
+    #tblValid td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      background: #fff;
+      border-right: 1px solid var(--border);
+    }
+    #tblValid th:first-child {
+      background: var(--primary);
+      z-index: 4;
+    }
+
+    .badge-ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      font-weight: 700;
+      text-align: center;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      display: inline-block;
+    }
+
+    .badge-mal {
+      background: var(--err-bg);
+      color: var(--err-text);
+      font-weight: 700;
+      text-align: center;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      display: inline-block;
+    }
+
+    .nuevo td { background: #fefce8 !important; }
+    .novedad td { background: #fef3c7 !important; }
+
+    .num-cell {
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .resumen-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    /* Toast no bloqueante */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 9999;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Modal propio de confirmación */
+    #modalBackdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 10000;
+    }
+    #modalBackdrop.open {
+      display: flex;
+    }
+    .modal-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      max-width: 440px;
+      width: 100%;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.25);
+      overflow: hidden;
+    }
+    .modal-header {
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .modal-body {
+      padding: 16px;
+      font-size: 13.5px;
+      color: var(--text);
+    }
+    .modal-footer {
+      padding: 10px 16px 14px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .modal-footer .btn {
+      min-width: 96px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>EXTRAS FINAL</h1>
+  <span>Control de CECOS, Turnos y Validación de Horas Extras</span>
+</header>
+
+<div class="tabs">
+  <button id="t-cecos" class="on" onclick="show('cecos')">1. CECOS</button>
+  <button id="t-horas" onclick="show('horas')">2. HORAS EXTRAS</button>
+  <button id="t-export" onclick="show('export')">3. EXPORTABLE</button>
+  <button id="t-valid" onclick="show('valid')">4. VALIDACIÓN</button>
+</div>
+
+<div class="container">
+
+  <!-- PESTAÑA 1: CECOS -->
+  <div id="p-cecos" class="card">
+    <div class="card-header">
+      <h2>1. Maestro de CECOS y Farmacias</h2>
+      <span id="countCecos" style="color:var(--text-muted);font-weight:600"></span>
+    </div>
+
+    <div class="toolbar">
+      <input type="file" id="fileCecos" accept=".xlsx,.xls,.csv" onchange="loadCecosFile(this)" style="display:none">
+      <button class="btn btnSubir" onclick="document.getElementById('fileCecos').click()">Subir Excel</button>
+      <button class="btn btnPlantilla" onclick="plantillaCecos()">Descargar Plantilla</button>
+      <button class="btn btnExportar" onclick="descargarCecos()">Exportar CECOS</button>
+      <button class="btn btnGuardar" onclick="guardarCecos(true)">Guardar CECOS</button>
+    </div>
+
+    <div class="filters">
+      <input id="fCecos" placeholder="Buscar por PDV, CECO o Farmacia..." oninput="renderCecos()">
+    </div>
+
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>FARMACIA1 (PDV)</th>
+            <th>CECO</th>
+            <th>FARMACIA</th>
+            <th style="width:60px;text-align:center">ACCIÓN</th>
+          </tr>
+        </thead>
+        <tbody id="tbCecos"></tbody>
+      </table>
+    </div>
+
+    <div style="margin-top:12px">
+      <button class="btn btnGuardar" onclick="addCeco()">+ Agregar fila abajo</button>
+    </div>
+  </div>
+
+  <!-- PESTAÑA 2: HORAS -->
+  <div id="p-horas" class="card" style="display:none">
+    <div class="card-header">
+      <h2>2. Tabla de Horarios y Horas Extras</h2>
+      <span id="countHoras" style="color:var(--text-muted);font-weight:600"></span>
+    </div>
+
+    <div class="inst">
+      <b>Regla de cálculo:</b> Horas trabajadas = <code>(Fin - Inicio) - Colación</code> (60 min = 1 h; 0 min = 0 h). 
+      La jornada ordinaria base es de <b>7 horas trabajadas</b> (8 horas totales con 1 h de almuerzo). 
+      El extra esperado se calcula sobre el excedente de 7 h trabajadas aplicando redondeo (0–20 min = 0 | 21–49 min = 0.5 | 50–59 min = 1).
+    </div>
+
+    <div class="toolbar">
+      <input type="file" id="fileHoras" accept=".xlsx,.xls,.csv" onchange="loadHorasFile(this)" style="display:none">
+      <button class="btn btnSubir" onclick="document.getElementById('fileHoras').click()">Subir Excel</button>
+      <button class="btn btnPlantilla" onclick="plantillaHoras()">Descargar Plantilla</button>
+      <button class="btn btnExportar" onclick="descargarHoras()">Exportar Horarios</button>
+      <button class="btn btnGuardar" onclick="guardarHoras(true)">Guardar Horarios</button>
+    </div>
+
+    <div class="filters">
+      <input id="fHoras" placeholder="Buscar horario (ej. 10:00 A 20:00)..." oninput="renderHoras()">
+    </div>
+
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>HORARIO</th>
+            <th>COLACIÓN (MIN)</th>
+            <th>HORAS TRABAJADAS</th>
+            <th>TIEMPO EXTRA</th>
+            <th>VALIDACIÓN — DETENTE</th>
+            <th style="width:60px;text-align:center">ACCIÓN</th>
+          </tr>
+        </thead>
+        <tbody id="tbHoras"></tbody>
+      </table>
+    </div>
+
+    <div style="margin-top:12px">
+      <button class="btn btnGuardar" onclick="addHora()">+ Agregar horario abajo</button>
+    </div>
+  </div>
+
+  <!-- PESTAÑA 3: EXPORTABLE -->
+  <div id="p-export" class="card" style="display:none">
+    <div class="card-header">
+      <h2>3. Cargar Exportable de Cierres</h2>
+    </div>
+
+    <div class="dropzone">
+      <p style="margin:0 0 12px;font-size:14px;font-weight:700">Selecciona el archivo Exportable (.xlsx, .xls, .csv, .tsv)</p>
+      <input type="file" id="fileExp" accept=".xlsx,.xls,.csv,.tsv" onchange="loadExport(this)" style="display:none">
+      <div class="toolbar" style="max-width:420px;margin:0 auto">
+        <button class="btn btnSubir" onclick="document.getElementById('fileExp').click()">Adjuntar Exportable</button>
+        <button class="btn btnBorrar" onclick="eliminarExport()">Limpiar Exportable</button>
+      </div>
+      <p id="msgExport" style="margin:14px 0 4px;font-weight:700;color:var(--primary)"></p>
+      <p id="msgFechaExp" style="margin:0;color:var(--text-muted);font-size:12px"></p>
+    </div>
+  </div>
+
+  <!-- PESTAÑA 4: VALIDACIÓN -->
+  <div id="p-valid" class="card" style="display:none">
+    <div class="card-header">
+      <h2>4. Validación y Aprobación de Horas Extras</h2>
+    </div>
+
+    <div class="inst">
+      <b>Fórmulas:</b> <code>AM (Extra Neto Turno) = AL (Extra Horario) - Descuento</code> | <code>U (Total) = AM + S (Extra Después)</code> (cuando está aprobado). 
+      Registra la llegada tarde en formato <code>HH:MM</code> (ej. <code>11:00</code>). Al exportar se generan 3 hojas: <b>1. VALIDACION</b>, <b>2. ADICIONALES</b> (solo aprobados con S &gt; 0) y <b>3. EXPORTABLE FILTRADO</b> (solo ENTREGADO de los aprobados en esa fecha).
+    </div>
+
+    <div class="toolbar">
+      <input type="file" id="fileValid" accept=".xlsx,.xls,.csv" onchange="loadValidFile(this)" style="display:none">
+      <button class="btn btnSubir" onclick="document.getElementById('fileValid').click()">Subir Base Validación</button>
+      <button class="btn btnPlantilla" onclick="plantillaValid()">Descargar Plantilla</button>
+      <button class="btn btnExportar" onclick="exportarSoloExtras()">Exportar Excel (3 Hojas)</button>
+      <button class="btn btnGuardar" onclick="guardarValid(true)">Guardar Validación</button>
+      <button class="btn btnBorrar" onclick="borrarValid()">Borrar Todo</button>
+    </div>
+
+    <div class="diag" id="diagValid">Sube el archivo Exportable en la pestaña 3 para cruzar cierres de pedidos.</div>
+
+    <div class="filters">
+      <input id="fFechaValid" type="date" onchange="renderValid()" title="Filtrar por fecha">
+      <input id="fValid" placeholder="Buscar por cédula, nombre o PDV..." oninput="renderValid()">
+      <select id="fSoloExtras" onchange="renderValid()">
+        <option value="">Ver TODOS los registros</option>
+        <option value="SI">Solo con Extra Después (S &gt; 0)</option>
+        <option value="APROBADO">Solo APROBADOS</option>
+        <option value="NOVEDAD">Solo NOVEDAD (amarillo)</option>
+      </select>
+    </div>
+
+    <div class="scroll">
+      <table id="tblValid">
+        <thead>
+          <tr>
+            <th>FECHA</th>
+            <th>CIUDAD</th>
+            <th>PDV</th>
+            <th>CÉDULA</th>
+            <th>NOMBRE</th>
+            <th>HORARIO / NOVEDAD</th>
+            <th>P ÚLTIMO</th>
+            <th>Q PRIMER</th>
+            <th>R CANT</th>
+            <th>S DESPUÉS</th>
+            <th>AL HORARIO</th>
+            <th>O LLEGADA</th>
+            <th>DESCUENTO</th>
+            <th>AN TOTAL</th>
+            <th>TIPO</th>
+            <th>ALERTA</th>
+            <th style="text-align:center">APROBADO</th>
+            <th style="width:60px;text-align:center">ACCIÓN</th>
+          </tr>
+        </thead>
+        <tbody id="tbValid"></tbody>
+      </table>
+    </div>
+
+    <div class="resumen-bar">
+      <div id="resumenValid"></div>
+      <button class="btn btnGuardar" onclick="addValidAbajo()">+ Agregar registro abajo</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal propio dentro de la página -->
+<div id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-box">
+    <div class="modal-header" id="modalTitle">Confirmar acción</div>
+    <div class="modal-body" id="modalMessage"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn" id="modalCancel">Cancelar</button>
+      <button type="button" class="btn btnGuardar" id="modalOk">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const DEFAULT_CECOS = [
+  { f1: "BELLO", ceco: 2802, farm: "Drog. Cafam Bello Exi." }
+];
+
+const DEFAULT_HORAS = [
+  { horario: "08:00 A 15:30", colacion: 60, extra: 0 },
+  { horario: "08:00 A 18:00", colacion: 60, extra: 2 },
+  { horario: "09:00 A 17:00", colacion: 60, extra: 0 },
+  { horario: "09:00 A 18:00", colacion: 60, extra: 1 },
+  { horario: "09:00 A 19:00", colacion: 60, extra: 2 },
+  { horario: "09:00 A 20:00", colacion: 60, extra: 3 },
+  { horario: "09:30 A 19:00", colacion: 60, extra: 1.5 },
+  { horario: "09:30 A 20:00", colacion: 60, extra: 2.5 },
+  { horario: "10:00 A 18:00", colacion: 60, extra: 0 },
+  { horario: "10:00 A 19:00", colacion: 60, extra: 1 },
+  { horario: "10:00 A 19:30", colacion: 60, extra: 1.5 },
+  { horario: "10:00 A 20:00", colacion: 60, extra: 2 },
+  { horario: "10:00 A 20:30", colacion: 60, extra: 2.5 },
+  { horario: "10:00 A 21:00", colacion: 60, extra: 3 },
+  { horario: "10:30 A 20:00", colacion: 60, extra: 1.5 },
+  { horario: "10:30 A 20:30", colacion: 60, extra: 2 },
+  { horario: "11:00 A 18:00", colacion: 60, extra: 0 },
+  { horario: "11:00 A 19:00", colacion: 60, extra: 0 },
+  { horario: "11:00 A 20:00", colacion: 60, extra: 1 },
+  { horario: "11:00 A 20:30", colacion: 60, extra: 1.5 },
+  { horario: "11:00 A 21:00", colacion: 60, extra: 2 },
+  { horario: "11:30 A 21:30", colacion: 60, extra: 2 },
+  { horario: "13:00 A 22:00", colacion: 60, extra: 1 },
+  { horario: "13:30 A 20:30", colacion: 60, extra: 0 },
+  { horario: "15:00 A 23:00", colacion: 60, extra: 1 },
+  { horario: "17:00 A 01:00", colacion: 0, extra: 1 },
+  { horario: "06:00 A 13:00", colacion: 0, extra: 0 },
+  { horario: "08:00 A 15:00", colacion: 0, extra: 0 }
+];
+
+let cecos = JSON.parse(JSON.stringify(DEFAULT_CECOS));
+let horasEx = JSON.parse(JSON.stringify(DEFAULT_HORAS));
+let cafam = [];
+let valid = [
+  {
+    fecha: "2026-12-12",
+    ciudad: "MEDELLIN",
+    pdv: "BELLO",
+    cedula: "1152212174",
+    nombre: "GABRIEL ALEJANDRO AVENDAÑO GONZALEZ",
+    celular: "3041271003",
+    placa: "OYE82G",
+    horario: "10:30 A 20:00",
+    proyecto: "CAFAM",
+    relevo: "",
+    asistencia: "OK",
+    idquick: "",
+    estado: "",
+    obsBase: "",
+    llegadaTarde: "11:00",
+    nuevo: false,
+    aprobado: false
+  },
+  {
+    fecha: "2026-12-12",
+    ciudad: "CALI",
+    pdv: "GUADALUPE",
+    cedula: "1080187001",
+    nombre: "DIEGO HERNAN PATINO CAMACHO",
+    celular: "3238818357",
+    placa: "ZRO37G",
+    horario: "10:00 A 20:30",
+    proyecto: "QUICK GO",
+    relevo: "COLABORATIVO",
+    asistencia: "OK",
+    idquick: "17178799",
+    estado: "",
+    obsBase: "NUEVO MODELO COLABORATIVO SE RETIRA A LAS 13:30",
+    llegadaTarde: "16:30",
+    nuevo: false,
+    aprobado: false
+  }
+];
+let exportRaw = null;
+
+/* Cuadro de diálogo propio dentro de la página */
+function askConfirm(message, title = "Confirmar acción", okText = "Sí, continuar", danger = false) {
+  return new Promise(resolve => {
+    const backdrop = document.getElementById("modalBackdrop");
+    const titleEl = document.getElementById("modalTitle");
+    const msgEl = document.getElementById("modalMessage");
+    const okBtn = document.getElementById("modalOk");
+    const cancelBtn = document.getElementById("modalCancel");
+
+    titleEl.textContent = title;
+    msgEl.textContent = message;
+    okBtn.textContent = okText;
+    okBtn.className = "btn " + (danger ? "btnBorrar" : "btnGuardar");
+
+    backdrop.classList.add("open");
+    okBtn.focus();
+
+    function cleanup(result) {
+      backdrop.classList.remove("open");
+      okBtn.removeEventListener("click", onOk);
+      cancelBtn.removeEventListener("click", onCancel);
+      backdrop.removeEventListener("click", onBackdrop);
+      document.removeEventListener("keydown", onKey);
+      resolve(result);
+    }
+
+    function onOk() { cleanup(true); }
+    function onCancel() { cleanup(false); }
+    function onBackdrop(e) {
+      if (e.target === backdrop) cleanup(false);
+    }
+    function onKey(e) {
+      if (e.key === "Escape") cleanup(false);
+    }
+
+    okBtn.addEventListener("click", onOk);
+    cancelBtn.addEventListener("click", onCancel);
+    backdrop.addEventListener("click", onBackdrop);
+    document.addEventListener("keydown", onKey);
+  });
+}
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), 2400);
+}
+
+/* Persistencia */
+function guardarCecos(notify = false) {
+  try {
+    localStorage.setItem("EXTRAS_FINAL_CECOS", JSON.stringify(cecos));
+    if (notify) toast("CECOS guardados correctamente");
+  } catch (e) {}
+}
+
+function guardarHoras(notify = false) {
+  try {
+    localStorage.setItem("EXTRAS_FINAL_HORAS", JSON.stringify(horasEx));
+    if (notify) toast("Horarios guardados correctamente");
+  } catch (e) {}
+}
+
+function guardarValid(notify = false) {
+  try {
+    localStorage.setItem("EXTRAS_FINAL_VALID", JSON.stringify(valid));
+    if (notify) toast("Validación guardada correctamente");
+  } catch (e) {}
+}
+
+async function borrarValid() {
+  const ok = await askConfirm(
+    "¿Deseas eliminar todos los registros de VALIDACIÓN? Esta acción no se puede deshacer.",
+    "Borrar validación",
+    "Sí, borrar",
+    true
+  );
+  if (!ok) return;
+  localStorage.removeItem("EXTRAS_FINAL_VALID");
+  valid = [];
+  renderValid();
+  toast("Validación borrada");
+}
+
+function cargarTodo() {
+  try {
+    const c = localStorage.getItem("EXTRAS_FINAL_CECOS");
+    if (c) {
+      const o = JSON.parse(c);
+      if (Array.isArray(o) && o.length) cecos = o;
+    }
+    const h = localStorage.getItem("EXTRAS_FINAL_HORAS");
+    if (h) {
+      const o = JSON.parse(h);
+      if (Array.isArray(o) && o.length) horasEx = o;
+    }
+    const v = localStorage.getItem("EXTRAS_FINAL_VALID");
+    if (v) {
+      const o = JSON.parse(v);
+      if (Array.isArray(o)) {
+        valid = o.map(r => ({ ...r, aprobado: !!r.aprobado }));
+      }
+    }
+  } catch (e) {}
+}
+
+cargarTodo();
+
+/* Navegación */
+function show(id) {
+  ["cecos", "horas", "export", "valid"].forEach(k => {
+    document.getElementById("p-" + k).style.display = k === id ? "block" : "none";
+    document.getElementById("t-" + k).classList.toggle("on", k === id);
+  });
+  if (id === "cecos") renderCecos();
+  if (id === "horas") renderHoras();
+  if (id === "valid") renderValid();
+}
+
+/* Utilidades */
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function parseNum(v) {
+  if (v == null || v === "") return 0;
+  const n = Number(String(v).trim().replace(",", "."));
+  return isNaN(n) ? 0 : n;
+}
+
+function normCed(s) {
+  return String(s || "").trim().replace(/\s+/g, "").replace(/^0+/, "");
+}
+
+function normTxt(s) {
+  return String(s || "").toLowerCase().trim().replace(/_/g, " ").replace(/\s+/g, " ");
+}
+
+function toMin(t) {
+  if (t == null || t === "") return null;
+  if (t instanceof Date) return t.getHours() * 60 + t.getMinutes();
+  if (typeof t === "number" && t <= 1) return Math.round(t * 1440);
+  const s = String(t);
+  const m = s.match(/(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+}
+
+function fmtFecha(v) {
+  if (!v) return "";
+  if (v instanceof Date) {
+    return (
+      v.getFullYear() +
+      "-" +
+      String(v.getMonth() + 1).padStart(2, "0") +
+      "-" +
+      String(v.getDate()).padStart(2, "0")
+    );
+  }
+  const s = String(v).trim();
+  let m = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return m[0];
+  m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0");
+  if (!isNaN(Number(v)) && Number(v) > 40000) {
+    const d = new Date(Math.round((Number(v) - 25569) * 86400 * 1000));
+    return (
+      d.getUTCFullYear() +
+      "-" +
+      String(d.getUTCMonth() + 1).padStart(2, "0") +
+      "-" +
+      String(d.getUTCDate()).padStart(2, "0")
+    );
+  }
+  return s.slice(0, 10);
+}
+
+function fmtHora(v) {
+  if (v == null || v === "") return "";
+  if (v instanceof Date) {
+    return (
+      String(v.getHours()).padStart(2, "0") +
+      ":" +
+      String(v.getMinutes()).padStart(2, "0") +
+      ":00"
+    );
+  }
+  if (typeof v === "number" && v <= 1) {
+    const m = Math.round(v * 1440);
+    return (
+      String(Math.floor(m / 60)).padStart(2, "0") +
+      ":" +
+      String(m % 60).padStart(2, "0") +
+      ":00"
+    );
+  }
+  const s = String(v);
+  const m = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (m) return m[1].padStart(2, "0") + ":" + m[2] + ":" + (m[3] || "00");
+  return s;
+}
+
+function limpiarHoraLlegada(v) {
+  if (v == null || v === "") return "";
+  if (v instanceof Date) {
+    return (
+      String(v.getHours()).padStart(2, "0") +
+      ":" +
+      String(v.getMinutes()).padStart(2, "0")
+    );
+  }
+  if (typeof v === "number") {
+    if (v <= 1) {
+      const m = Math.round(v * 1440);
+      return (
+        String(Math.floor(m / 60)).padStart(2, "0") +
+        ":" +
+        String(m % 60).padStart(2, "0")
+      );
+    }
+    return String(v);
+  }
+  const s = String(v).trim();
+  const m = s.match(/(\d{1,2}):(\d{2})/);
+  if (m) return m[1].padStart(2, "0") + ":" + m[2];
+  return s;
+}
+
+function readFile(f, cb) {
+  const r = new FileReader();
+  r.onload = e => {
+    const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array", cellDates: true });
+    cb(wb);
+  };
+  r.readAsArrayBuffer(f);
+}
+
+function sheetRows(wb, n) {
+  const ws = wb.Sheets[n];
+  if (!ws) return [];
+  return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" });
+}
+
+function findIdx(hdr, names) {
+  const h = hdr.map(normTxt);
+  for (const n of names) {
+    const i = h.indexOf(normTxt(n));
+    if (i >= 0) return i;
+  }
+  return -1;
+}
+
+function findIdxContains(hdr, words) {
+  const h = hdr.map(normTxt);
+  for (let i = 0; i < h.length; i++) {
+    if (words.every(w => h[i].includes(w))) return i;
+  }
+  return -1;
+}
+
+function parseTSVText(t) {
+  return t.split(/\r?\n/).filter(l => l.trim() !== "").map(l => l.split("\t"));
+}
+
+/* Lógica de Horarios y Redondeo */
+function parseHorarioRango(h) {
+  const s = String(h || "");
+  const ms = s.match(/(\d{1,2}):(\d{2})/g);
+  if (!ms || ms.length < 2) return null;
+  return { ini: toMin(ms[0]), fin: toMin(ms[1]) };
+}
+
+function aproxMediaHora(d) {
+  if (d < 21) return 0;
+  const h = Math.floor(d / 60);
+  const r = d % 60;
+  return h + (r >= 50 ? 1 : r >= 21 ? 0.5 : 0);
+}
+
+function horasTrabajadasDe(horario, colacion) {
+  const r = parseHorarioRango(horario);
+  if (!r) return null;
+  const fin = r.fin < r.ini ? r.fin + 1440 : r.fin;
+  const dur = (fin - r.ini) / 60;
+  return Number((dur - (parseNum(colacion) || 0) / 60).toFixed(2));
+}
+
+function extraEsperadoPorHoras(horario, colacion) {
+  const ht = horasTrabajadasDe(horario, colacion);
+  if (ht === null) return null;
+  const diff = Math.round((ht - 7) * 60);
+  if (diff < 21) return 0;
+  return aproxMediaHora(diff);
+}
+
+function validacionHoras(r) {
+  const ht = horasTrabajadasDe(r.horario, r.colacion);
+  if (ht === null) return { txt: "Completa HORARIO", ok: false, ht: "" };
+  const esp = extraEsperadoPorHoras(r.horario, r.colacion);
+  const este = parseNum(r.extra);
+  if (este !== esp) {
+    return {
+      txt: `DETENTE — Trabajó ${ht} h, debe ser ${esp} (no ${este})`,
+      ok: false,
+      ht,
+      esp
+    };
+  }
+  return { txt: `OK — Trabajó ${ht} h, extra ${esp}`, ok: true, ht, esp };
+}
+
+/* Carga de Archivos */
+function loadCecosFile(input) {
+  const f = input.files[0];
+  if (!f) return;
+  readFile(f, wb => {
+    const rows = sheetRows(wb, wb.SheetNames[0]);
+    cecos = [];
+    rows.slice(1).forEach(p => {
+      if (!p[0] && !p[1]) return;
+      const v = x => (x == null ? "" : x);
+      cecos.push({ f1: v(p[0]), ceco: v(p[1]), farm: v(p[2]) });
+    });
+    renderCecos();
+    renderValid();
+    guardarCecos();
+    toast(`CECOS cargados: ${cecos.length}`);
+  });
+  input.value = "";
+}
+
+function loadHorasFile(input) {
+  const f = input.files[0];
+  if (!f) return;
+  readFile(f, wb => {
+    const rows = sheetRows(wb, wb.SheetNames[0]);
+    if (!rows.length) return;
+    const col1EsExtra = String(rows[0][1] || "").toLowerCase().includes("extra");
+    horasEx = [];
+    rows.slice(1).forEach(p => {
+      if (!p[0]) return;
+      const v = x => (x == null ? "" : x);
+      if (col1EsExtra) {
+        horasEx.push({ horario: v(p[0]), colacion: 60, extra: p[1] ?? "" });
+      } else {
+        horasEx.push({
+          horario: v(p[0]),
+          colacion: v(p[1]) === "" ? 60 : v(p[1]),
+          extra: v(p[2]) === "" ? v(p[1]) : v(p[2])
+        });
+      }
+    });
+    renderHoras();
+    renderValid();
+    guardarHoras();
+    toast(`Horarios cargados: ${horasEx.length}`);
+  });
+  input.value = "";
+}
+
+function loadValidFile(input) {
+  const f = input.files[0];
+  if (!f) return;
+  readFile(f, wb => {
+    const rows = sheetRows(wb, wb.SheetNames[0]);
+    if (!rows.length) return;
+    const hdr = rows[0].map(h => String(h || "").toLowerCase());
+    const col = palabras => {
+      for (let i = 0; i < hdr.length; i++) {
+        if (palabras.every(w => hdr[i].includes(w))) return i;
+      }
+      return -1;
+    };
+
+    const iF = col(["fecha"]);
+    const iC = col(["ciudad"]);
+    const iP = col(["pdv"]);
+    const iCe = col(["cedula"]);
+    const iN = col(["nombre"]);
+    const iCel = col(["celular"]);
+    const iPl = col(["placa"]);
+    const iH = col(["horario"]);
+    const iPro = col(["proyecto"]);
+    const iRel = col(["relevo"]);
+    const iAsi = col(["asistencia"]);
+    const iId = col(["id"]);
+    const iEst = col(["estado"]);
+    const iObs = col(["observ"]);
+    const iLleg = col(["llegada"]);
+
+    valid = [];
+    rows.slice(1).forEach(p => {
+      if (!p[iCe] && !p[iN]) return;
+      valid.push({
+        fecha: fmtFecha(iF >= 0 ? p[iF] : ""),
+        ciudad: iC >= 0 ? p[iC] || "" : "",
+        pdv: iP >= 0 ? p[iP] || "" : "",
+        cedula: iCe >= 0 ? p[iCe] || "" : "",
+        nombre: iN >= 0 ? p[iN] || "" : "",
+        celular: iCel >= 0 ? p[iCel] || "" : "",
+        placa: iPl >= 0 ? p[iPl] || "" : "",
+        horario: iH >= 0 ? p[iH] || "" : "",
+        proyecto: iPro >= 0 ? p[iPro] || "CAFAM" : "CAFAM",
+        relevo: iRel >= 0 ? p[iRel] || "" : "",
+        asistencia: iAsi >= 0 ? p[iAsi] || "OK" : "OK",
+        idquick: iId >= 0 ? String(p[iId] || "").trim() : "",
+        estado: iEst >= 0 ? String(p[iEst] || "") : "",
+        obsBase: iObs >= 0 ? String(p[iObs] || "") : "",
+        llegadaTarde: limpiarHoraLlegada(iLleg >= 0 ? p[iLleg] : ""),
+        nuevo: false,
+        aprobado: false
+      });
+    });
+
+    renderValid();
+    guardarValid();
+    toast(`Base de validación cargada: ${valid.length} registros`);
+  });
+  input.value = "";
+}
+
+function processExportRows(rows) {
+  exportRaw = rows;
+  const hdr = rows[0] || [];
+  let iCed = findIdx(hdr, ["cedula_mensajero", "cedula"]);
+  if (iCed < 0) iCed = findIdxContains(hdr, ["cedula"]);
+  let iFec = findIdx(hdr, ["fecha_cierre"]);
+  if (iFec < 0) iFec = findIdxContains(hdr, ["fecha"]);
+  let iHor = findIdx(hdr, ["hora_cierre_registrada", "hora_cierre"]);
+  if (iHor < 0) iHor = findIdxContains(hdr, ["hora", "cierre"]);
+  const iEst = findIdx(hdr, ["estado"]);
+
+  if (iCed < 0 || iFec < 0 || iHor < 0) {
+    document.getElementById("msgExport").innerHTML =
+      '<span style="color:var(--err-text)">No se encontraron las columnas CEDULA / FECHA_CIERRE / HORA_CIERRE</span>';
+    return false;
+  }
+
+  cafam = [];
+  rows.slice(1).forEach(p => {
+    if (iEst >= 0 && p[iEst] != null && p[iEst] !== "" && String(p[iEst]).trim().toUpperCase() !== "ENTREGADO") {
+      return;
+    }
+    const h = fmtHora(p[iHor]);
+    if (toMin(h) === null) return;
+    cafam.push({
+      horaCierre: h,
+      cedula: normCed(p[iCed]),
+      fecha: fmtFecha(p[iFec])
+    });
+  });
+  return true;
+}
+
+function loadExport(input) {
+  const f = input.files[0];
+  if (!f) return;
+  const name = (f.name || "").toLowerCase();
+  if (name.endsWith(".xls") || name.endsWith(".tsv") || name.endsWith(".csv")) {
+    const r = new FileReader();
+    r.onload = e => {
+      const rows = parseTSVText(e.target.result);
+      if (processExportRows(rows)) finishExport();
+    };
+    r.readAsText(f, "ISO-8859-1");
+    input.value = "";
+    return;
+  }
+  readFile(f, wb => {
+    const rows = sheetRows(wb, wb.SheetNames[0]);
+    if (processExportRows(rows)) finishExport();
+  });
+  input.value = "";
+}
+
+function finishExport() {
+  document.getElementById("msgExport").innerHTML =
+    `<span style="color:var(--ok-text)">Exportable cargado: ${cafam.length} pedidos en estado ENTREGADO</span>`;
+  const fechas = [...new Set(cafam.map(x => x.fecha).filter(Boolean))].sort();
+  document.getElementById("msgFechaExp").textContent = "Fechas detectadas: " + (fechas.join(", ") || "Ninguna");
+  renderValid();
+  toast(`Exportable cargado (${cafam.length} pedidos)`);
+}
+
+function eliminarExport() {
+  cafam = [];
+  exportRaw = null;
+  document.getElementById("msgExport").textContent = "Exportable eliminado.";
+  document.getElementById("msgFechaExp").textContent = "";
+  renderValid();
+}
+
+/* Renderizado CECOS */
+function renderCecos() {
+  const f = (document.getElementById("fCecos").value || "").toLowerCase();
+  const tb = document.getElementById("tbCecos");
+  tb.innerHTML = "";
+  let visibles = 0;
+
+  cecos.forEach((r, i) => {
+    if (
+      f &&
+      !(
+        String(r.f1).toLowerCase().includes(f) ||
+        String(r.ceco).toLowerCase().includes(f) ||
+        String(r.farm).toLowerCase().includes(f)
+      )
+    ) {
+      return;
+    }
+    visibles++;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input value="${esc(r.f1)}" onchange="cecos[${i}].f1=this.value;renderValid();guardarCecos()"></td>
+      <td><input value="${esc(r.ceco)}" onchange="cecos[${i}].ceco=this.value;renderValid();guardarCecos()"></td>
+      <td><input class="nombre" value="${esc(r.farm)}" onchange="cecos[${i}].farm=this.value;renderValid();guardarCecos()"></td>
+      <td style="text-align:center"><button class="btn btnDelRow" onclick="cecos.splice(${i},1);renderCecos();renderValid();guardarCecos()">X</button></td>
+    `;
+    tb.appendChild(tr);
+  });
+
+  document.getElementById("countCecos").textContent = `${visibles} de ${cecos.length} registros`;
+}
+
+function addCeco() {
+  cecos.push({ f1: "NUEVO", ceco: "", farm: "" });
+  renderCecos();
+  guardarCecos();
+}
+
+/* Renderizado HORAS */
+function renderHoras() {
+  const f = (document.getElementById("fHoras").value || "").toLowerCase();
+  const tb = document.getElementById("tbHoras");
+  tb.innerHTML = "";
+  let visibles = 0;
+
+  horasEx.forEach((r, i) => {
+    if (f && !String(r.horario).toLowerCase().includes(f)) return;
+    visibles++;
+    const v = validacionHoras(r);
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input class="horario" value="${esc(r.horario)}" onchange="horasEx[${i}].horario=this.value;renderHoras();renderValid();guardarHoras()"></td>
+      <td><input class="short" value="${esc(r.colacion)}" onchange="horasEx[${i}].colacion=this.value;renderHoras();renderValid();guardarHoras()"></td>
+      <td class="num-cell">${esc(v.ht)}</td>
+      <td><input class="short" value="${esc(r.extra)}" onchange="horasEx[${i}].extra=this.value;renderHoras();renderValid();guardarHoras()"></td>
+      <td><span class="${v.ok ? "badge-ok" : "badge-mal"}">${esc(v.txt)}</span></td>
+      <td style="text-align:center"><button class="btn btnDelRow" onclick="horasEx.splice(${i},1);renderHoras();renderValid();guardarHoras()">X</button></td>
+    `;
+    tb.appendChild(tr);
+  });
+
+  document.getElementById("countHoras").textContent = `${visibles} de ${horasEx.length} horarios`;
+}
+
+function addHora() {
+  horasEx.push({ horario: "09:00 A 20:00", colacion: 60, extra: 2 });
+  renderHoras();
+  guardarHoras();
+}
+
+/* Cálculos de Validación */
+function esNovedad(r) {
+  const h = String(r.horario || "").toUpperCase();
+  return (
+    h.includes("DESCANSO") ||
+    h.includes("INCAPACIDAD") ||
+    h.includes("PERMISO") ||
+    h.includes("LICENCIA") ||
+    h.includes("VACACION") ||
+    h.includes("CALAMIDAD") ||
+    h.includes("SUSPENSION") ||
+    h.includes("RESTRICCION") ||
+    h.includes("DISPONIBLE")
+  );
+}
+
+function nombreNovedad(r) {
+  const h = String(r.horario || "").toUpperCase().trim();
+  if (h.includes("DESCANSO")) return "DESCANSO";
+  if (h.includes("INCAPACIDAD")) return "INCAPACIDAD";
+  if (h.includes("PERMISO")) return "PERMISO";
+  if (h.includes("LICENCIA")) return "LICENCIA";
+  if (h.includes("VACACION")) return "VACACIONES";
+  if (h.includes("RESTRICCION")) return "RESTRICCIONES";
+  if (h.includes("DISPONIBLE")) return "DISPONIBLE";
+  return h;
+}
+
+function calcExtraDespues(r, ultimoMin) {
+  const partes = String(r.horario || "").split(/a/i);
+  const fin = partes[1] ? toMin(partes[1]) : null;
+  const inicio = partes[0] ? toMin(partes[0]) : null;
+  if (fin === null || ultimoMin === null) return "";
+  let fa = fin;
+  if (inicio !== null && fa < inicio) fa += 1440;
+  let u = ultimoMin;
+  if (inicio !== null && u < inicio) u += 1440;
+  if (u <= fa) return "";
+  return aproxMediaHora(u - fa) || "";
+}
+
+function calcDescuentoDesdeO(r) {
+  const o = limpiarHoraLlegada(r.llegadaTarde);
+  if (!o) return 0;
+  const partes = String(r.horario || "").split(/a/i);
+  const inicio = partes[0] ? toMin(partes[0]) : null;
+  const llegada = toMin(o);
+  if (inicio === null || llegada === null || llegada <= inicio) return 0;
+  return aproxMediaHora(llegada - inicio);
+}
+
+function calcValid(r) {
+  if (esNovedad(r)) {
+    return {
+      ultimo: "-",
+      primer: "-",
+      cant: "-",
+      extraHorario: "",
+      llegada: "",
+      descuento: 0,
+      extraNeto: "",
+      extraDespues: "",
+      total: "",
+      tipo: "NOVEDAD",
+      alerta: "",
+      esNovedad: true,
+      novedad: nombreNovedad(r),
+      estado: "NOVEDAD",
+      obs: nombreNovedad(r)
+    };
+  }
+
+  const ced = normCed(r.cedula);
+  const fecha = fmtFecha(r.fecha);
+  const lista = cafam.filter(x => x.cedula === ced && x.fecha === fecha);
+  const hEx = horasEx.find(h => String(h.horario).trim() === String(r.horario).trim());
+
+  let alerta = "";
+  if (!hEx && r.horario) alerta = "HORARIO NO ESTÁ EN TABLA";
+
+  const extraHorario = hEx && hEx.extra !== "" && hEx.extra != null ? hEx.extra : "";
+  const llegada = limpiarHoraLlegada(r.llegadaTarde);
+  const descuento = calcDescuentoDesdeO(r);
+
+  let extraNeto = "";
+  if (hEx) extraNeto = Math.max(0, parseNum(extraHorario) - descuento);
+
+  if (!lista.length) {
+    if (descuento > 0) alerta = (alerta ? alerta + " | " : "") + `LLEGÓ TARDE ${llegada} (-${descuento})`;
+    return {
+      ultimo: "X",
+      primer: "X",
+      cant: "X",
+      extraHorario,
+      llegada,
+      descuento,
+      extraNeto,
+      extraDespues: "",
+      total: extraNeto,
+      tipo: extraNeto > 0 ? "POR HORARIO" : "SIN PEDIDOS",
+      alerta: alerta || "Sin pedidos por cierre",
+      esNovedad: false,
+      estado: r.estado || "",
+      obs: r.obsBase || ""
+    };
+  }
+
+  const mins = lista.map(x => toMin(x.horaCierre)).filter(x => x !== null);
+  const max = Math.max(...mins);
+  const min = Math.min(...mins);
+  const fmt = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+
+  const extraDespues = calcExtraDespues(r, max);
+
+  let total = "";
+  if (extraNeto !== "") {
+    total = r.aprobado ? parseNum(extraDespues) + extraNeto : extraNeto;
+  } else if (r.aprobado && parseNum(extraDespues) > 0) {
+    total = parseNum(extraDespues);
+  }
+
+  let tipo = "";
+  if (extraNeto > 0 && parseNum(extraDespues) > 0) tipo = "AMBOS";
+  else if (extraNeto > 0) tipo = "POR HORARIO";
+  else if (parseNum(extraDespues) > 0) tipo = "POR ÚLTIMO PEDIDO";
+  else tipo = "SIN EXTRA";
+
+  if (descuento > 0) {
+    alerta = (alerta ? alerta + " | " : "") + `LLEGÓ TARDE ${llegada} (-${descuento})`;
+  }
+
+  return {
+    ultimo: fmt(max),
+    primer: fmt(min),
+    cant: lista.length,
+    extraHorario,
+    llegada,
+    descuento,
+    extraNeto,
+    extraDespues,
+    total,
+    tipo,
+    alerta,
+    esNovedad: false,
+    estado: r.estado || "",
+    obs: r.obsBase || ""
+  };
+}
+
+function tieneAlgun(c) {
+  return parseNum(c.extraNeto) > 0 || parseNum(c.extraDespues) > 0;
+}
+
+function tieneDespues(c) {
+  return parseNum(c.extraDespues) > 0;
+}
+
+function buscarCeco(pdv) {
+  const c = cecos.find(x => String(x.f1).trim().toUpperCase() === String(pdv || "").trim().toUpperCase());
+  return c || { ceco: "", farm: "" };
+}
+
+function calcAF_AG_AH(r) {
+  const pro = String(r.proyecto || "").toUpperCase().trim();
+  const rel = String(r.relevo || "").toUpperCase().trim();
+  let af = "";
+  if (rel === "COLABORATIVO") af = "COLABORATIVO";
+  else if (rel === "RELEVO") af = "PLANTA FIJA";
+  else if (pro === "CAFAM" || pro === "BACKUP" || pro === "COLSUBSIDIO") af = "PLANTA FIJA";
+
+  let ag = "";
+  if (af !== "PLANTA FIJA") {
+    if (rel.includes("ADICIONAL")) ag = "ADICIONAL";
+    else if (pro.includes("QUICK")) ag = "QUICK GO";
+  }
+
+  let ah = "";
+  const idStr = r.idquick == null ? "" : String(r.idquick).trim();
+  if (idStr !== "" && !isNaN(Number(idStr.replace(",", ".")))) ah = idStr;
+
+  return { af, ag, ah };
+}
+
+function filaCompleta(r) {
+  const c = calcValid(r);
+  const ce = buscarCeco(r.pdv);
+  const faa = calcAF_AG_AH(r);
+  let obs2 = `Alto flujo de pedidos, horario ${r.horario} productividad ${c.cant} domicilios`;
+  if (c.esNovedad) obs2 = c.novedad;
+  else if (c.obs) obs2 = `${c.obs} | ${obs2}`;
+  if (c.descuento > 0) obs2 = `Llegó tarde ${c.llegada}, descuento ${c.descuento} | ${obs2}`;
+
+  return {
+    A: r.fecha,
+    B: r.ciudad,
+    C: r.pdv,
+    D: r.cedula,
+    E: r.nombre,
+    F: r.celular,
+    G: r.placa,
+    H: r.horario,
+    I: r.proyecto,
+    J: r.relevo,
+    K: r.asistencia,
+    L: r.idquick,
+    M: c.estado,
+    N: c.obs,
+    O: c.llegada,
+    P: c.ultimo,
+    Q: c.primer,
+    R: c.cant,
+    S: c.extraDespues,
+    T: c.extraHorario,
+    U: c.total,
+    V: r.fecha,
+    W: "EFEMBER QUITIAN",
+    X: ce.ceco,
+    Y: ce.farm,
+    Z: "GENERA TIEMPO DESPUES DEL HORARIO PROGRAMADO.",
+    AA: r.cedula,
+    AB: r.nombre,
+    AC: obs2,
+    AD: c.cant,
+    AE: r.horario,
+    AF: c.ultimo,
+    AG: c.extraDespues,
+    AH: "",
+    AI: faa.af,
+    AJ: faa.ag,
+    AK: faa.ah,
+    calc: c
+  };
+}
+
+/* Renderizado VALIDACIÓN */
+function renderValid() {
+  const f = (document.getElementById("fValid").value || "").toLowerCase();
+  const fFecha = document.getElementById("fFechaValid").value;
+  const fSel = document.getElementById("fSoloExtras").value;
+  const tb = document.getElementById("tbValid");
+  if (!tb) return;
+  tb.innerHTML = "";
+
+  let totalSi = 0, totalAdi = 0, totalNov = 0, totalAprob = 0;
+
+  valid.forEach(r => {
+    const c = calcValid(r);
+    if (c.esNovedad) totalNov++;
+    if (parseNum(c.extraDespues) > 0) totalAdi++;
+    if (tieneAlgun(c)) totalSi++;
+    if (r.aprobado) totalAprob++;
+  });
+
+  const d = document.getElementById("diagValid");
+  if (d) {
+    if (!cafam.length) {
+      d.textContent = "Pendiente: Sube el Exportable en la pestaña 3 para cruzar horarios de cierre.";
+    } else {
+      d.textContent = `Exportable cargado: ${cafam.length} pedidos | Con Extra Después (S > 0): ${totalAdi} | Aprobados: ${totalAprob} | Novedades: ${totalNov}`;
+    }
+  }
+
+  const res = document.getElementById("resumenValid");
+  if (res) {
+    res.innerHTML = `Extra Después (S &gt; 0): <b>${totalAdi}</b> &nbsp;|&nbsp; Con algún Extra: <b>${totalSi}</b> &nbsp;|&nbsp; Aprobados: <b>${totalAprob}</b> &nbsp;|&nbsp; Novedades: <b>${totalNov}</b>`;
+  }
+
+  valid.forEach((r, i) => {
+    const c = calcValid(r);
+    if (fFecha && fmtFecha(r.fecha) !== fFecha) return;
+    if (fSel === "SI" && !tieneDespues(c)) return;
+    if (fSel === "APROBADO" && !r.aprobado) return;
+    if (fSel === "NOVEDAD" && !c.esNovedad) return;
+    if (
+      f &&
+      !(
+        String(r.cedula).includes(f) ||
+        String(r.nombre).toLowerCase().includes(f) ||
+        String(r.pdv).toLowerCase().includes(f)
+      )
+    ) {
+      return;
+    }
+
+    const tr = document.createElement("tr");
+    tr.dataset.idx = i;
+    if (r.nuevo) tr.className = "nuevo";
+    if (c.esNovedad) tr.className += " novedad";
+
+    tr.innerHTML = `
+      <td><input type="date" value="${esc(r.fecha)}" onchange="valid[${i}].fecha=this.value;renderValid();guardarValid()"></td>
+      <td><input value="${esc(r.ciudad)}" onchange="valid[${i}].ciudad=this.value;guardarValid()"></td>
+      <td><input value="${esc(r.pdv)}" onchange="valid[${i}].pdv=this.value;renderValid();guardarValid()"></td>
+      <td><input value="${esc(r.cedula)}" onchange="valid[${i}].cedula=this.value;renderValid();guardarValid()"></td>
+      <td><input class="nombre" value="${esc(r.nombre)}" onchange="valid[${i}].nombre=this.value;guardarValid()"></td>
+      <td><input class="horario" value="${esc(r.horario)}" onchange="valid[${i}].horario=this.value;renderValid();guardarValid()"></td>
+      <td class="num-cell">${esc(c.ultimo)}</td>
+      <td class="num-cell">${esc(c.primer)}</td>
+      <td class="num-cell">${esc(c.cant)}</td>
+      <td class="num-cell" style="color:${parseNum(c.extraDespues) > 0 ? "#1d4ed8" : "inherit"}">${esc(c.extraDespues)}</td>
+      <td class="num-cell">${esc(c.extraHorario)}</td>
+      <td><input class="short" value="${esc(r.llegadaTarde || "")}" placeholder="HH:MM" onchange="valid[${i}].llegadaTarde=this.value;renderValid();guardarValid()"></td>
+      <td class="num-cell" style="color:${c.descuento > 0 ? "#b91c1c" : "inherit"}">${esc(c.descuento || "")}</td>
+      <td class="num-cell" style="background:#f1f5f9">${esc(c.total)}</td>
+      <td style="font-size:11.5px;font-weight:600">${esc(c.tipo)}</td>
+      <td>${c.alerta ? `<span class="badge-mal">${esc(c.alerta)}</span>` : ""}</td>
+      <td style="text-align:center">
+        <input type="checkbox" style="width:18px;height:18px;cursor:pointer;accent-color:#16a34a" ${r.aprobado ? "checked" : ""} onchange="valid[${i}].aprobado=this.checked;renderValid();guardarValid()">
+      </td>
+      <td style="text-align:center">
+        <button class="btn btnDelRow" onclick="valid.splice(${i},1);renderValid();guardarValid()">X</button>
+      </td>
+    `;
+    tb.appendChild(tr);
+  });
+}
+
+function addValidAbajo() {
+  const hoy = new Date();
+  const f =
+    hoy.getFullYear() +
+    "-" +
+    String(hoy.getMonth() + 1).padStart(2, "0") +
+    "-" +
+    String(hoy.getDate()).padStart(2, "0");
+
+  valid.push({
+    fecha: f,
+    ciudad: "MEDELLIN",
+    pdv: "",
+    cedula: "",
+    nombre: "",
+    celular: "",
+    placa: "",
+    horario: "",
+    proyecto: "CAFAM",
+    relevo: "",
+    asistencia: "OK",
+    idquick: "",
+    estado: "",
+    obsBase: "",
+    llegadaTarde: "",
+    nuevo: true,
+    aprobado: false
+  });
+  renderValid();
+  guardarValid();
+}
+
+/* Plantillas y Descargas */
+async function plantillaCecos() {
+  const ok = await askConfirm(
+    "¿Deseas descargar la plantilla de CECOS (PLANTILLA-CECOS.xlsx)?",
+    "Descargar plantilla CECOS",
+    "Descargar"
+  );
+  if (!ok) return;
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(
+    wb,
+    XLSX.utils.aoa_to_sheet([
+      ["FARMACIA1", "CECO", "FARMACIA"],
+      ["BELLO", 2802, "Drog. Cafam Bello Exi."]
+    ]),
+    "CECOS"
+  );
+  XLSX.writeFile(wb, "PLANTILLA-CECOS.xlsx");
+  toast("Plantilla CECOS descargada");
+}
+
+async function plantillaHoras() {
+  const ok = await askConfirm(
+    "¿Deseas descargar la plantilla de HORAS EXTRAS (PLANTILLA-HORAS-EXTRAS.xlsx)?",
+    "Descargar plantilla HORAS EXTRAS",
+    "Descargar"
+  );
+  if (!ok) return;
+  const wb = XLSX.utils.book_new();
+  const d = [
+    ["HORARIO", "COLACION", "TIEMPO EXTRA"],
+    ["06:00 A 13:00", 0, 0],
+    ["10:00 A 20:00", 60, 2]
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(d), "HORAS EXTRAS");
+  XLSX.writeFile(wb, "PLANTILLA-HORAS-EXTRAS.xlsx");
+  toast("Plantilla HORAS EXTRAS descargada");
+}
+
+async function plantillaValid() {
+  const ok = await askConfirm(
+    "¿Deseas descargar la plantilla de VALIDACIÓN (PLANTILLA-VALIDACION.xlsx)?",
+    "Descargar plantilla VALIDACIÓN",
+    "Descargar"
+  );
+  if (!ok) return;
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(
+    wb,
+    XLSX.utils.aoa_to_sheet([
+      [
+        "FECHA", "CIUDAD", "PDV", "CEDULA", "NOMBRE Y APELLIDOS",
+        "CELULAR", "# PLACA", "HORARIO / NOVEDAD", "PROYECTO",
+        "RELEVO", "ASISTENCIA", "ID QUICK GO", "ESTADO", "OBSERVACIONES", "LLEGADA TARDE"
+      ],
+      [
+        "2026-12-12", "MEDELLIN", "BELLO", "1152212174", "GABRIEL ALEJANDRO AVENDAÑO GONZALEZ",
+        "3041271003", "OYE82G", "10:30 A 20:00", "CAFAM",
+        "", "OK", "", "", "", "11:00"
+      ]
+    ]),
+    "VALIDACION"
+  );
+  XLSX.writeFile(wb, "PLANTILLA-VALIDACION.xlsx");
+  toast("Plantilla VALIDACIÓN descargada");
+}
+
+function descargarCecos() {
+  const data = [["FARMACIA1", "CECO", "FARMACIA"]];
+  cecos.forEach(r => data.push([r.f1, r.ceco, r.farm]));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), "CECOS");
+  XLSX.writeFile(wb, "CECOS.xlsx");
+}
+
+function descargarHoras() {
+  const data = [["HORARIO", "COLACION", "HORAS TRABAJADAS", "TIEMPO EXTRA", "VALIDACION"]];
+  horasEx.forEach(r => {
+    const v = validacionHoras(r);
+    data.push([r.horario, r.colacion, v.ht, r.extra, v.txt]);
+  });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), "HORAS EXTRAS");
+  XLSX.writeFile(wb, "HORAS-EXTRAS.xlsx");
+}
+
+function construirHoja3(lista) {
+  const headers = [
+    "A servicio", "B farmacia_asignada", "C fecha_creacion", "D hora_creacion",
+    "E estado", "F cedula_mensajero", "G fecha_cierre", "H hora_cierre_registrada"
+  ];
+
+  if (!exportRaw || !exportRaw.length) {
+    return {
+      data: [headers, ["Sube el EXPORTABLE en la pestaña 3 antes de exportar", "", "", "", "", "", "", ""]],
+      entreg: 0
+    };
+  }
+
+  const hdr = exportRaw[0].map(h => String(h || "").toLowerCase());
+  const col = pals => {
+    for (let i = 0; i < hdr.length; i++) {
+      if (pals.every(w => hdr[i].includes(w))) return i;
+    }
+    return -1;
+  };
+
+  let iA = col(["servicio"]); if (iA < 0) iA = 0;
+  let iB = col(["farmacia"]); if (iB < 0) iB = 1;
+  let iM = col(["fecha", "crea"]); if (iM < 0) iM = 12;
+  let iN = col(["hora", "crea"]); if (iN < 0) iN = 13;
+  let iY = col(["estado"]); if (iY < 0) iY = 24;
+  let iAP = col(["cedula"]); if (iAP < 0) iAP = 41;
+  let iCC = col(["fecha", "cierre"]); if (iCC < 0) iCC = 54;
+  let iCE = col(["hora", "cierre"]); if (iCE < 0) iCE = 56;
+
+  // Cruce exacto por Cédula + Fecha
+  const clavesAprobadas = new Set(lista.map(s => `${normCed(s.AA)}|${fmtFecha(s.A)}`));
+  const out = [headers];
+  let entreg = 0;
+
+  exportRaw.slice(1).forEach(p => {
+    const est = String(p[iY] || "").trim().toUpperCase();
+    if (est !== "ENTREGADO") return;
+    const ced = normCed(p[iAP]);
+    const fec = fmtFecha(p[iCC]);
+    if (!clavesAprobadas.has(`${ced}|${fec}`)) return;
+    entreg++;
+    out.push([p[iA], p[iB], p[iM], p[iN], p[iY], p[iAP], p[iCC], p[iCE]]);
+  });
+
+  return { data: out, entreg };
+}
+
+function exportarSoloExtras() {
+  const dataAU = [[
+    "A FECHA", "B CIUDAD", "C PDV", "D CEDULA", "E NOMBRE", "F CELULAR", "G PLACA",
+    "H HORARIO / NOVEDAD", "I PROYECTO", "J RELEVO", "K ASISTENCIA", "L ID QUICK GO",
+    "M ESTADO", "N OBSERVACIONES", "O LLEGADA TARDE", "P ULTIMO PED", "Q PRIMER PED",
+    "R CANT PED", "S HORA EXTRA", "T EXTRA HORARIO", "U TOTAL (AM + S)", "V APROBADO"
+  ]];
+
+  const dataVAK = [[
+    "V FECHA", "W RESPONSABLE", "X CECO", "Y FARMACIA", "Z MOTIVO", "AA CEDULA",
+    "AB NOMBRE", "AC OBS", "AD CANT", "AE HORARIO", "AF ULTIMO", "AG HORA EXTRA",
+    "AH EN BLANCO", "AI ES PLANTA", "AJ TIPO2", "AK ID"
+  ]];
+
+  let conDespues = 0;
+  const lista = [];
+
+  valid.forEach(r => {
+    const s = filaCompleta(r);
+    const apr = r.aprobado ? "SI" : "NO";
+    const extraNetoTurno = s.calc.extraNeto !== "" ? s.calc.extraNeto : "";
+    const totalExport = r.aprobado ? s.U : extraNetoTurno;
+
+    dataAU.push([
+      s.A, s.B, s.C, s.D, s.E, s.F, s.G, s.H, s.I, s.J, s.K, s.L,
+      s.M, s.N, s.O, s.P, s.Q, s.R,
+      r.aprobado ? s.S : "",
+      s.T,
+      totalExport,
+      apr
+    ]);
+
+    if (parseNum(s.calc.extraDespues) > 0 && r.aprobado) {
+      conDespues++;
+      dataVAK.push([
+        s.V, s.W, s.X, s.Y, s.Z, s.AA, s.AB, s.AC,
+        s.AD, s.AE, s.AF, s.AG, s.AH, s.AI, s.AJ, s.AK
+      ]);
+      lista.push(s);
+    }
+  });
+
+  const h3 = construirHoja3(lista);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(dataAU), "VALIDACION HORAS EXTRAS");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(dataVAK), "ADICIONALES");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(h3.data), "EXPORTABLE FILTRADO");
+  XLSX.writeFile(wb, "EXPORTABLE-HORAS-EXTRAS.xlsx");
+
+  toast(`Exportado: Validación (${valid.length}) | Adicionales (${conDespues}) | Filtrado (${h3.entreg})`);
+}
+
+/* Inicializar vista */
+renderCecos();
+renderHoras();
+renderValid();
+</script>
+</body>
+</html>
